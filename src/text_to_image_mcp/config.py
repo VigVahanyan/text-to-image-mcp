@@ -17,7 +17,11 @@ def _env_int(name: str, default: int) -> int:
 @dataclass(frozen=True)
 class Settings:
     api_key: str | None = field(default_factory=lambda: os.environ.get("OPENAI_API_KEY"))
-    model: str = field(default_factory=lambda: os.environ.get("T2I_MODEL", "gpt-image-2.6-sunburst"))
+    # gpt-image-* models use the Images API; mainline models (gpt-6.3-astra) use the Responses
+    # API image_generation tool.
+    model: str = field(default_factory=lambda: os.environ.get("T2I_MODEL", "gpt-6.3-astra"))
+    # Optional GPT Image model for the Responses tool (e.g. gpt-image-2.6-sunburst); empty = OpenAI's choice.
+    image_model: str = field(default_factory=lambda: os.environ.get("T2I_IMAGE_MODEL", ""))
     # Where rendered images are saved on disk.
     output_dir: Path = field(
         default_factory=lambda: Path(

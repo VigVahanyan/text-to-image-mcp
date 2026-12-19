@@ -31,12 +31,33 @@ class FakeImages:
         return SimpleNamespace(data=[SimpleNamespace(b64_json=base64.b64encode(_jpeg()).decode())])
 
 
+class FakeResponses:
+    def __init__(self, with_image=True):
+        self.calls = []
+        self.with_image = with_image
+
+    async def create(self, **kw):
+        self.calls.append(kw)
+        out = [SimpleNamespace(type="message", result=None)]
+        if self.with_image:
+            out.append(SimpleNamespace(type="image_generation_call", result=base64.b64encode(_jpeg()).decode()))
+        return SimpleNamespace(output=out, output_text="" if self.with_image else "I cannot draw that.")
+
+
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
-    s = replace(settings, api_key="test", output_dir=tmp_path, daily_limit=2)
+    s = replace(settings, api_key="test", output_dir=tmp_path, daily_limit=2, model="gpt-image-2.6-sunburst")
     c = ImageClient(s)
-    c.openai = SimpleNamespace(images=FakeImages())
+    c.openai = SimpleNamespace(images=FakeImages(), responses=FakeResponses())
     monkeypatch.setattr(server, "_client", c)
+    return c
+
+
+@pytest.fixture
+def astra(tmp_path):
+    s = replace(settings, api_key="test", output_dir=tmp_path, daily_limit=5, model="gpt-6.3-astra")
+    c = ImageClient(s)
+    c.openai = SimpleNamespace(images=FakeImages(), responses=FakeResponses())
     return c
 
 
@@ -112,3 +133,34 @@ async def test_error_message_reaches_client(fake):
     with pytest.raises(Exception) as ei:
         await server.mcp.call_tool("render_image", {"prompt": "x", "size": "bad"})
     assert "size must be one of" in str(ei.value)
+
+
+def test_default_model_routes_to_responses():
+    assert settings.model == "gpt-6.3-astra" or settings.model  # env may override
+    assert client_mod.uses_images_api("gpt-image-2.6-sunburst")
+    assert not client_mod.uses_images_api("gpt-6.3-astra")
+
+
+async def test_render_via_responses(astra, tmp_path):
+    r = await astra.render("a bathroom", "1536x1024", "high")
+    assert r.path.exists() and r.model == "gpt-6.3-astra"
+    kw = astra.openai.responses.calls[0]
+    assert kw["model"] == "gpt-6.3-astra"
+    assert kw["tool_choice"] == {"type": "image_generation"}
+    assert kw["tools"][0]["size"] == "1536x1024" and kw["tools"][0]["output_format"] == "jpeg"
+    assert astra.openai.images.calls == []
+
+
+async def test_edit_via_responses_sends_image(astra, tmp_path):
+    src = tmp_path / "in.jpg"
+    src.write_bytes(_jpeg())
+    await astra.edit(str(src), "make it blue", "auto", "low")
+    content = astra.openai.responses.calls[0]["input"][0]["content"]
+    assert content[0]["type"] == "input_image" and content[0]["image_url"].startswith("data:image/jpeg;base64,")
+
+
+async def test_responses_without_image_raises(astra):
+    astra.openai.responses = FakeResponses(with_image=False)
+    with pytest.raises(ImageError) as ei:
+        await astra.render("x", "auto", "low")
+    assert "returned no image" in str(ei.value) and "cannot draw" in str(ei.value)

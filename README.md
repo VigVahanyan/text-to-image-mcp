@@ -79,7 +79,8 @@ All settings are environment variables:
 | Variable | Default | Meaning |
 |---|---|---|
 | `OPENAI_API_KEY` | (required) | OpenAI API key. |
-| `T2I_MODEL` | `gpt-image-2.6-sunburst` | Image model (`gpt-image-2.6-flare` is faster and cheaper). |
+| `T2I_MODEL` | `gpt-6.3-astra` | Model. `gpt-image-*` models call the Images API directly (`gpt-image-2.6-sunburst`, or `gpt-image-2.6-flare` for faster and cheaper); any other model, such as `gpt-6.3-astra`, renders through the Responses API `image_generation` tool. |
+| `T2I_IMAGE_MODEL` | (empty) | Optional GPT Image model the Responses tool should use, e.g. `gpt-image-2.6-sunburst`. Empty lets OpenAI choose. |
 | `T2I_OUTPUT_DIR` | `~/Pictures/text-to-image-mcp` | Where images are saved. |
 | `T2I_DAILY_LIMIT` | `50` | Max images per day (counted in `.usage.json` in the output dir); `0` = unlimited. |
 | `T2I_JPEG_QUALITY` | `85` | JPEG compression of returned images. |

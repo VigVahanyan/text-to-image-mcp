@@ -1,4 +1,4 @@
-"""Image provider client (OpenAI Images API), source loading, saving and the daily quota."""
+"""Image provider client (OpenAI Images API or Responses API image tool), source loading, saving and the daily quota."""
 
 from __future__ import annotations
 
@@ -19,6 +19,17 @@ from .config import Settings
 SIZES = ("1024x1024", "1536x1024", "1024x1536", "auto")
 QUALITIES = ("low", "medium", "high", "auto")
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+# Models served by the Images API directly; anything else (e.g. gpt-6.3-astra) is a mainline
+# model that renders through the Responses API's image_generation tool.
+IMAGES_API_PREFIXES = ("gpt-image", "dall-e")
+RESPONSES_INSTRUCTIONS = (
+    "Call the image_generation tool exactly once. Render the user's description as faithfully as "
+    "possible: keep every stated layout, material, colour, dimension and camera detail. Do not add text."
+)
+
+
+def uses_images_api(model: str) -> bool:
+    return model.startswith(IMAGES_API_PREFIXES)
 
 STYLES = {
     "none": "",
@@ -102,6 +113,8 @@ class ImageClient:
 
     async def render(self, prompt: str, size: str, quality: str) -> Rendered:
         self.quota.take()
+        if not uses_images_api(self.s.model):
+            return self._save(await self._via_responses(prompt, size, quality), prompt)
         try:
             r = await self.openai.images.generate(
                 model=self.s.model, prompt=prompt, size=size, quality=quality, n=1,
@@ -114,6 +127,8 @@ class ImageClient:
     async def edit(self, source: str, prompt: str, size: str, quality: str) -> Rendered:
         name, data, mime = await self.load_source(source)
         self.quota.take()
+        if not uses_images_api(self.s.model):
+            return self._save(await self._via_responses(prompt, size, quality, (data, mime)), prompt)
         try:
             r = await self.openai.images.edit(
                 model=self.s.model, image=(name, data, mime), prompt=prompt, size=size,
@@ -122,6 +137,37 @@ class ImageClient:
         except Exception as e:
             raise ImageError(f"Image provider error: {e}") from e
         return self._save(base64.b64decode(r.data[0].b64_json), prompt)
+
+    async def _via_responses(
+        self, prompt: str, size: str, quality: str, image: tuple[bytes, str] | None = None
+    ) -> bytes:
+        """Render with a mainline model through the Responses API's image_generation tool."""
+        tool: dict = {
+            "type": "image_generation", "size": size, "quality": quality,
+            "output_format": "jpeg", "output_compression": self.s.jpeg_quality,
+        }
+        if self.s.image_model:
+            tool["model"] = self.s.image_model
+        content: list[dict] = [{"type": "input_text", "text": prompt}]
+        if image:
+            data, mime = image
+            url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
+            content.insert(0, {"type": "input_image", "image_url": url})
+        try:
+            r = await self.openai.responses.create(
+                model=self.s.model,
+                instructions=RESPONSES_INSTRUCTIONS,
+                input=[{"role": "user", "content": content}],
+                tools=[tool],
+                tool_choice={"type": "image_generation"},
+            )
+        except Exception as e:
+            raise ImageError(f"Image provider error: {e}") from e
+        results = [o.result for o in r.output if getattr(o, "type", "") == "image_generation_call" and o.result]
+        if not results:
+            text = (getattr(r, "output_text", "") or "").strip()
+            raise ImageError(f"{self.s.model} returned no image" + (f": {text[:300]}" if text else "."))
+        return base64.b64decode(results[0])
 
     async def load_source(self, source: str) -> tuple[str, bytes, str]:
         """Load a source image from an http(s) URL or a local file path."""

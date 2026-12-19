@@ -39,6 +39,7 @@ server.py → MCP tools + CLI; wires client in as a lazy module-level singleton
 
 - Uses the MCP Python SDK **2.x** (`mcp.server.mcpserver.MCPServer`, not the 1.x `FastMCP`).
 - Tools return `[Image, str]` with `structured_output=False`, so the client gets an image block plus a text block holding the saved path.
+- Model routing: `uses_images_api()` sends `gpt-image-*` to the Images API; other models (default `gpt-6.3-astra`) go through `responses.create` with the `image_generation` tool forced via `tool_choice`.
 - `ImageError` is the user-facing error type. Provider exceptions are wrapped so the model sees the reason (content policy, billing).
 - `Quota` persists a per-day counter in `<output_dir>/.usage.json`, so the limit survives restarts. It is taken *before* the API call.
 - `edit_image` accepts a local path (restricted to .png/.jpg/.jpeg/.webp, max 20 MB) or an http(s) URL.
