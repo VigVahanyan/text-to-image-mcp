@@ -23,16 +23,23 @@ Tips:
 - Each call costs money: don't render several variants unless the user asks.
 """
 
-GENERATE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
+# Each call creates a new image (and costs money), so repeating it is not idempotent.
+GENERATE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True
+)
+READ_ONLY = ToolAnnotations(
+    read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
 
 mcp = MCPServer(name="text-to-image", instructions=INSTRUCTIONS)
 _client: ImageClient | None = None
+_restricted = False  # set in HTTP mode: limits which sources edit_image may read
 
 
 def client() -> ImageClient:
     global _client
     if _client is None:
-        _client = ImageClient(settings)
+        _client = ImageClient(settings, restricted=_restricted)
     return _client
 
 
@@ -71,7 +78,7 @@ async def edit_image(
     return _result(await client().edit(source, build_prompt(prompt, "none"), size, quality))
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True), structured_output=False)
+@mcp.tool(annotations=READ_ONLY, structured_output=False)
 async def list_styles() -> dict[str, str]:
     """List the style presets and the text each one adds to the prompt."""
     return {k: v or "(no change)" for k, v in STYLES.items()}
@@ -97,6 +104,8 @@ class BearerAuth:
 
 
 def http_app(host: str) -> Any:
+    global _restricted
+    _restricted = True
     app = mcp.streamable_http_app(stateless_http=True, json_response=True, host=host)
     return BearerAuth(app, settings.bearer_token) if settings.bearer_token else app
 

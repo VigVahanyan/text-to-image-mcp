@@ -72,6 +72,8 @@ text-to-image-mcp --transport streamable-http --host 127.0.0.1 --port 8000
 
 To serve on a public interface (for a claude.ai custom connector behind HTTPS on port 443), set `T2I_BEARER_TOKEN`. The server then requires `Authorization: Bearer <token>` and refuses to bind publicly without it.
 
+In HTTP mode, `edit_image` accepts only images this server saved (inside `T2I_OUTPUT_DIR`) and URLs that resolve to public internet addresses. Other local files and internal network addresses are refused. Proxy environment variables are ignored when downloading sources in this mode.
+
 ## Configuration
 
 All settings are environment variables:

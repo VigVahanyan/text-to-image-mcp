@@ -41,6 +41,6 @@ server.py → MCP tools + CLI; wires client in as a lazy module-level singleton
 - Tools return `[Image, str]` with `structured_output=False`, so the client gets an image block plus a text block holding the saved path.
 - `ImageError` is the user-facing error type. Provider exceptions are wrapped so the model sees the reason (content policy, billing).
 - `Quota` persists a per-day counter in `<output_dir>/.usage.json`, so the limit survives restarts. It is taken *before* the API call.
-- `edit_image` accepts a local path (restricted to .png/.jpg/.jpeg/.webp, max 20 MB) or an http(s) URL.
+- `edit_image` accepts a local path (restricted to .png/.jpg/.jpeg/.webp, max 20 MB) or an http(s) URL. In HTTP mode `ImageClient.restricted` is on: local paths must be inside `T2I_OUTPUT_DIR`, and URLs must resolve to public IPs (checked on every redirect; the connection is pinned to the checked IP).
 - HTTP mode (`--transport streamable-http`) is stateless JSON. A pure-ASGI `BearerAuth` wraps it when `T2I_BEARER_TOKEN` is set, and `main()` refuses a non-localhost host without a token.
 - To swap providers, change only `ImageClient.render` / `ImageClient.edit`. Everything else depends only on JPEG bytes.
