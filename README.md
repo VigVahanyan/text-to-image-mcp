@@ -24,13 +24,13 @@ Every image comes back inline (JPEG) together with the path where it was saved, 
 Requires Python 3.10+ and an OpenAI API key. The easiest way is [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from git+https://github.com/<your-username>/text-to-image-mcp text-to-image-mcp --help
+uvx --from git+https://github.com/VigVahanyan/text-to-image-mcp text-to-image-mcp --help
 ```
 
 Or install it locally:
 
 ```bash
-git clone https://github.com/<your-username>/text-to-image-mcp
+git clone https://github.com/VigVahanyan/text-to-image-mcp
 cd text-to-image-mcp
 pip install -e .
 ```
@@ -44,7 +44,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
   "mcpServers": {
     "text-to-image": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/<your-username>/text-to-image-mcp", "text-to-image-mcp"],
+      "args": ["--from", "git+https://github.com/VigVahanyan/text-to-image-mcp", "text-to-image-mcp"],
       "env": {
         "OPENAI_API_KEY": "sk-...",
         "T2I_DAILY_LIMIT": "50"
@@ -60,7 +60,7 @@ For a local checkout, use `"command": "/full/path/to/text-to-image-mcp/.venv/bin
 
 ```bash
 claude mcp add text-to-image -e OPENAI_API_KEY=sk-... -- \
-  uvx --from git+https://github.com/<your-username>/text-to-image-mcp text-to-image-mcp
+  uvx --from git+https://github.com/VigVahanyan/text-to-image-mcp text-to-image-mcp
 ```
 
 ### Remote (HTTP) mode
